@@ -2599,16 +2599,16 @@ class ElectrostaticSolver(picmistandard.PICMI_ElectrostaticSolver):
                 raise ValueError("decay_length requires method='sparse_lu'")
             if self.sparse_lu_open_reference_radius is not None:
                 raise ValueError("Specify either decay_length or sparse_lu_open_reference_radius")
-            if not isinstance(self.grid, Cartesian3DGrid) or any(
-                (bc in ("open", "neumann")) != (axis == 1)
-                for boundaries in (
-                    self.grid.lower_boundary_conditions, self.grid.upper_boundary_conditions
-                )
-                for axis, bc in enumerate(boundaries)
-            ) or "open" not in (
-                self.grid.lower_boundary_conditions[1], self.grid.upper_boundary_conditions[1]
-            ):
-                raise ValueError("decay_length requires a 3D open y face opposite open or neumann")
+            if not isinstance(self.grid, Cartesian3DGrid):
+                raise ValueError("decay_length requires a Cartesian 3D grid")
+            x, y, z = zip(
+                self.grid.lower_boundary_conditions, self.grid.upper_boundary_conditions
+            )
+            if "open" not in y or not set(y) <= {"open", "neumann"}:
+                raise ValueError("decay_length requires an open y face opposite open or neumann")
+            for pair in (x, z):
+                if "open" in pair or ("neumann" in pair and pair != ("neumann", "neumann")):
+                    raise ValueError("transverse Robin-background faces cannot be open and transverse neumann faces must be paired")
         if self.method != "sparse_lu":
             if self.sparse_lu_open_reference_radius is not None:
                 raise ValueError(
