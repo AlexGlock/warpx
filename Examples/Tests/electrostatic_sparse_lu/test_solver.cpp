@@ -263,7 +263,7 @@ namespace
     // An all-open sphere/cylinder also has a known exterior potential.
     amrex::Real test_radial (int n, int wall, bool with_eb,
                             amrex::Real reference_radius = 0, bool robin = false,
-                            int neumann_side = -1)
+                            int neumann_side = -1, bool z_mirrors = false)
     {
         using amrex::Real;
         using BC = SparseLUPoissonSolver::BoundaryType;
@@ -277,6 +277,7 @@ namespace
             lo[1] = hi[1] = BC::Open;
             if (neumann_side == 0) { lo[1] = BC::Neumann; }
             if (neumann_side == 1) { hi[1] = BC::Neumann; }
+            if (z_mirrors) { lo[2] = hi[2] = BC::Neumann; }
         }
         amrex::IntVect const origin = with_eb ? amrex::IntVect(0) :
             amrex::IntVect(AMREX_D_DECL(2,-3,4));
@@ -478,6 +479,7 @@ int main (int argc, char* argv[])
         test_radial(2, -1, true, 0, true);
         test_radial(2, -1, true, 0, true, 0);
         test_radial(2, -1, true, 0, true, 1);
+        test_radial(2, -1, true, 0, true, 0, true);
         amrex::ParmParse("warpx").remove("decay_length");
 #endif
 #endif

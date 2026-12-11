@@ -188,13 +188,20 @@ struct SparseLUPoissonSolver::Impl
             for (int d : {0, 2}) {
                 std::array<amrex::IntVect, 2> neighbor{q, q};
                 std::array<Real, 2> distance{};
+                std::array<int, 2> direction{-1, 1};
                 for (int s = 0; s < 2; ++s) {
                     auto& p = neighbor[s];
-                    p[d] += s ? 1 : -1;
+                    // Even extension at a mirror wall: both stencil entries
+                    // sample the inward edge, including its EB intersection.
+                    if ((!s && q[d] == m_domain.smallEnd(d) && m_lo[d] == BoundaryType::Neumann) ||
+                        (s && q[d] == m_domain.bigEnd(d) && m_hi[d] == BoundaryType::Neumann)) {
+                        direction[s] = -direction[s];
+                    }
+                    p[d] += direction[s];
                     AMREX_ALWAYS_ASSERT(Wrap(p));
                     Real fraction = 1;
                     if (embedded(p)) {
-                        auto const edge = s ? q : p;
+                        auto const edge = direction[s] > 0 ? q : p;
                         auto length = [&](amrex::IntVect e) {
                             Real const c = geometry.at(m_domain.index(e))[d];
                             return std::abs(c) == 1 ? Real(1) : 1 - 2*std::abs(c);
@@ -217,7 +224,7 @@ struct SparseLUPoissonSolver::Impl
                     } else {
                         bool const cut = embedded(p);
                         amrex::RealVect offset(0.0);
-                        if (cut) { offset[d] = s ? distance[s] : -distance[s]; }
+                        if (cut) { offset[d] = direction[s] * distance[s]; }
                         auto const base = cut ? q : p;
                         m_face_values.push_back({row, base, opposite(base), w, cut, offset});
                     }
@@ -334,8 +341,11 @@ struct SparseLUPoissonSolver::Impl
         for (int d = 0; d < AMREX_SPACEDIM; ++d) {
             for (auto bc : {lo[d], hi[d]}) {
                 if (bc == BoundaryType::Neumann || (robin && bc == BoundaryType::Open)) {
-                    AMREX_ALWAYS_ASSERT_WITH_MESSAGE(robin && AMREX_SPACEDIM == 3 && d == 1,
-                        "sparse_lu: Robin/Neumann faces require Cartesian 3D y boundaries");
+                    bool const mirrors = d != 1 && lo[d] == BoundaryType::Neumann &&
+                        hi[d] == BoundaryType::Neumann;
+                    AMREX_ALWAYS_ASSERT_WITH_MESSAGE(robin && AMREX_SPACEDIM == 3 &&
+                        (d == 1 || mirrors),
+                        "sparse_lu: transverse Neumann faces must be paired with 3D y Robin BCs");
                 }
                 if (robin && d == 1) {
                     AMREX_ALWAYS_ASSERT_WITH_MESSAGE(bc == BoundaryType::Open ||

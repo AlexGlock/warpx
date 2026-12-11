@@ -245,6 +245,16 @@ solver = picmi.ElectrostaticSolver(
 )
 solver.solver_initialize_inputs()
 assert pywarpx.warpx.decay_length == 0.001
+half_slit = grid(
+    3,
+    lower_boundary_conditions=["dirichlet", "neumann", "neumann"],
+    upper_boundary_conditions=["dirichlet", "open", "neumann"],
+)
+picmi.ElectrostaticSolver(
+    grid=half_slit, method="sparse_lu", warpx_decay_length=0.001
+).solver_initialize_inputs()
+assert pywarpx.boundary.field_lo == ["pec", "neumann", "neumann"]
+assert pywarpx.boundary.field_hi == ["pec", "open", "neumann"]
 picmi.ElectrostaticSolver(grid=grid(2)).solver_initialize_inputs()
 assert pywarpx.warpx.decay_length is None
 assert pywarpx.warpx.sparse_lu_open_reference_radius is None
